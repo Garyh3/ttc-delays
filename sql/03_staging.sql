@@ -37,7 +37,7 @@ FROM latest;
 CREATE OR REPLACE VIEW stg_delay_codes AS
 SELECT
   TRIM(code) AS code,
-  TRIM(description) AS description
+  REGEXP_REPLACE(TRIM(description), 'â[^A-Z0-9]*', '- ') AS description
 FROM TTC.RAW.delay_codes
 WHERE source_file = (SELECT MAX(source_file) FROM TTC.RAW.delay_codes);
 
@@ -46,7 +46,8 @@ UNION ALL SELECT 'incident_at failed to parse', COUNT(*) - COUNT(incident_at) FR
 UNION ALL SELECT 'min_delay missing or not a number', COUNT(*) - COUNT(min_delay) FROM stg_subway_delays
 UNION ALL SELECT 'zero-minute delays', COUNT_IF(min_delay = 0) FROM stg_subway_delays
 UNION ALL SELECT 'delays whose code is not in the lookup', COUNT(*) FROM stg_subway_delays d LEFT JOIN stg_delay_codes c ON d.code = c.code WHERE c.code IS NULL
-UNION ALL SELECT 'duplicate codes in the lookup', COUNT(*) - COUNT(DISTINCT code) FROM stg_delay_codes;
+UNION ALL SELECT 'duplicate codes in the lookup', COUNT(*) - COUNT(DISTINCT code) FROM stg_delay_codes
+UNION ALL SELECT 'descriptions with non-ASCII characters', COUNT(*) FROM stg_delay_codes WHERE REGEXP_LIKE(description, '.*[^ -~].*');
 
 SELECT line_group, COUNT(*) AS incidents
 FROM stg_subway_delays
